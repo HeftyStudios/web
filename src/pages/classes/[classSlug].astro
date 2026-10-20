@@ -73,11 +73,19 @@ if (!resolvedClass) {
     ) : null
   }
 
+  {resolvedClass.tertiaryResource.length > 0 && <section>
+    <h2>Additional resource</h2><dl class="stat-grid">{resolvedClass.tertiaryResource.map(item => <div><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>
+    <p>{resolvedClass.tertiaryResource[0]?.description}</p>
+  </section>}
+  <section><h2>Weapon proficiencies</h2><p>Levels unlock auto attacks, basic attacks, and special attacks.</p>
+    <div class="badge-row">{resolvedClass.weaponProficiencies.map(p => <span class="chip">{p.family} · {p.level}</span>)}</div>
+  </section>
+
   <section>
     <div class="section-header">
       <div>
         <h2>Specialisations</h2>
-        <p>Each specialisation page groups the accessible pools and their linked abilities.</p>
+        <p>Explore each specialisation’s abilities, talent choices, and playstyle.</p>
       </div>
     </div>
     <div class="grid cards">

@@ -1,3 +1,5 @@
+import { resolveSpec } from "@hefty-studios/arena-game-data/builds";
+import type { TalentConfiguration, TalentTree } from "@hefty-studios/arena-game-data";
 import rawGameData from "@hefty-studios/arena-game-data";
 import fs from "node:fs";
 import path from "node:path";
@@ -34,10 +36,13 @@ type RawSpecialisation = {
   description: string;
   role: string;
   icon: UnknownRecord | null;
+  semanticId: string;
+  talentSystem: "New" | "Legacy";
+  talentConfiguration: TalentConfiguration | null;
+  talentTree: TalentTree | null;
   abilityPoolAccesses: {
     pool: AssetRef;
-    totalPoints: number;
-    unlockRequirements: UnknownRecord;
+      unlockRequirements: UnknownRecord;
   }[];
 };
 
@@ -312,8 +317,6 @@ export type SiteAbilityPool = {
   description: string;
   icon: SiteIcon;
   tag: string;
-  totalPoints: number;
-  unlockRequirements: string[];
   abilities: Pick<SiteAbility, "id" | "routeKey" | "detailRouteKey" | "slug" | "displayName" | "description" | "level" | "loadoutKind" | "icon" | "isAutoAttack" | "categoryNames">[];
 };
 
@@ -334,9 +337,7 @@ export type SitePool = {
     icon: SiteIcon;
     classSlug: string;
     classDisplayName: string;
-    totalPoints: number;
-    unlockRequirements: string[];
-  }[];
+      }[];
 };
 
 export type SiteSpecialisation = {
@@ -350,6 +351,13 @@ export type SiteSpecialisation = {
   classSlug: string;
   classDisplayName: string;
   abilityPools: SiteAbilityPool[];
+  baselineAbilities: SiteAbility[];
+  talentAbilities: SiteAbility[];
+  numericClassId: number;
+  semanticId: string;
+  talentSystem: "New" | "Legacy";
+  talentConfiguration: TalentConfiguration | null;
+  talentTree: TalentTree | null;
 };
 
 export type SiteClass = {
@@ -359,6 +367,8 @@ export type SiteClass = {
   description: string;
   icon: SiteIcon;
   stats: { label: string; value: string }[];
+  tertiaryResource: { label: string; value: string; description: string }[];
+  weaponProficiencies: { family: string; level: number }[];
   secondaryResource: { label: string; value: string; description: string }[];
   specialisations: Pick<SiteSpecialisation, "id" | "slug" | "displayName" | "role" | "description" | "icon">[];
 };
@@ -686,24 +696,6 @@ function summarizeBreakThreshold(value: unknown): string | null {
   return `${asString(value.mode.name, "Unknown")} ${formatValue(value.amount)}`;
 }
 
-function summarizeUnlockRequirements(value: UnknownRecord): string[] {
-  return Object.entries(value)
-    .filter(([, amount]) => typeof amount === "number" && amount >= 0)
-    .map(([level, amount]) => {
-      const label = startCase(level).replace(/^Level(\d)/, "Level $1");
-      return `${label}: ${amount} points`;
-    });
-}
-
-function getAccessibleLevels(value: UnknownRecord): Set<number> {
-  return new Set(
-    Object.entries(value)
-      .filter(([, amount]) => typeof amount === "number" && amount >= 0)
-      .map(([level]) => Number.parseInt(level.replace(/^level/i, ""), 10))
-      .filter((level) => Number.isFinite(level))
-  );
-}
-
 function compareAbilities(left: Pick<SiteAbility, "displayName" | "level" | "isAutoAttack">, right: Pick<SiteAbility, "displayName" | "level" | "isAutoAttack">): number {
   if (left.isAutoAttack !== right.isAutoAttack) {
     return left.isAutoAttack ? -1 : 1;
@@ -750,6 +742,13 @@ function collectNestedAbilityRefs(root: UnknownRecord): Array<{ id: string; rela
     }
 
     for (const [key, nested] of Object.entries(value)) {
+      if (key === "tooltipAbilityLinks" && Array.isArray(nested)) {
+        for (const link of nested) {
+          if (isObject(link) && link.relationship === "RelatedAbility" && isObject(link.ability) && typeof link.ability.id === "string")
+            refs.set(link.ability.id, { id: link.ability.id, relation: "Related ability" });
+        }
+        continue; // Static reference pages have no selected build context for TalentModifier links.
+      }
       walk(nested, path ? `${path}.${key}` : key);
     }
   }
@@ -759,9 +758,15 @@ function collectNestedAbilityRefs(root: UnknownRecord): Array<{ id: string; rela
 }
 
 assertGameData(rawGameData);
-const gameData: RawGameData = rawGameData;
+const gameData = { ...rawGameData, autoAttacks: rawGameData.weapons.filter(w => w.autoAttack).map(w => ({
+  id: w.id, name: w.name, slug: `${w.slug}-auto-attack`, displayName: w.autoAttack!.displayName,
+  description: w.autoAttack!.description, icon: w.icon, combat: w.autoAttack, delivery: w.autoAttack!.delivery,
+})) } as unknown as RawGameData;
+const specResolved = new Map(rawGameData.classes.flatMap(c => c.specialisations.map(ref => {
+  const spec = rawGameData.specialisations.find(s => s.id === ref.id)!;
+  return [spec.id, resolveSpec(rawGameData, c.playerClass.raw, spec.semanticId)] as const;
+})));
 
-const poolById = new Map(gameData.abilityPools.map((item) => [item.id, item]));
 
 const classRouteKeys = routeKeysBySlug(gameData.classes);
 const specRouteKeys = routeKeysBySlug(gameData.specialisations);
@@ -771,7 +776,6 @@ const buffRouteKeys = routeKeysBySlug(gameData.buffs);
 const debuffRouteKeys = routeKeysBySlug(gameData.debuffs);
 const rawBuffById = new Map(gameData.buffs.map((item) => [item.id, item]));
 const rawDebuffById = new Map(gameData.debuffs.map((item) => [item.id, item]));
-const rawAbilityById = new Map(gameData.abilities.map((item) => [item.id, item]));
 const rawTriggeredAbilityRefsByAbilityId = new Map(
   gameData.abilities.map((ability) => [ability.id, collectNestedAbilityRefs(ability as UnknownRecord).filter((ref) => ref.id !== ability.id)])
 );
@@ -798,23 +802,10 @@ for (const pool of gameData.abilityPools) {
 
 const abilitySpecMembership = new Map<string, RawSpecialisation[]>();
 for (const spec of gameData.specialisations) {
-  const seen = new Set<string>();
-  for (const access of spec.abilityPoolAccesses) {
-    const pool = poolById.get(access.pool.id);
-    if (!pool) {
-      continue;
-    }
-
-    for (const entry of pool.entries) {
-      if (entry.kind !== "ability" || seen.has(entry.asset.id)) {
-        continue;
-      }
-
-      seen.add(entry.asset.id);
-      const current = abilitySpecMembership.get(entry.asset.id) ?? [];
-      current.push(spec);
-      abilitySpecMembership.set(entry.asset.id, current);
-    }
+  const resolved = specResolved.get(spec.id);
+  for (const id of new Set([...(resolved?.baselineAbilities ?? []), ...(resolved?.talentAbilities ?? [])].map(a => a.id))) {
+    const current = abilitySpecMembership.get(id) ?? [];
+    current.push(spec); abilitySpecMembership.set(id, current);
   }
 }
 
@@ -1059,16 +1050,6 @@ const allSiteAbilities = [...siteAbilities, ...siteAutoAttacks];
 
 const siteAbilityById = new Map(allSiteAbilities.map((item) => [item.id, item]));
 
-for (const ability of siteAbilities) {
-  const rawAbility = rawAbilityById.get(ability.id);
-  const procAbilityId = rawAbility?.passiveActivation?.procAbility?.id;
-  if (!procAbilityId) {
-    continue;
-  }
-
-  const procAbility = siteAbilityById.get(procAbilityId);
-  ability.detailRouteKey = procAbility?.routeKey ?? ability.routeKey;
-}
 
 for (const ability of siteAbilities) {
   ability.triggeredAbilities = (rawTriggeredAbilityRefsByAbilityId.get(ability.id) ?? [])
@@ -1107,47 +1088,19 @@ const siteSpecialisations = gameData.specialisations.map<SiteSpecialisation>((sp
     classId: linkedClass?.id ?? "",
     classSlug: linkedClass?.slug ?? "",
     classDisplayName: linkedClass?.displayName ?? "Unknown",
-    abilityPools: spec.abilityPoolAccesses
-      .map((access) => {
-        const pool = poolById.get(access.pool.id);
-        if (!pool) {
-          return null;
-        }
-
-        const accessibleLevels = getAccessibleLevels(access.unlockRequirements);
-
-        return {
-          id: pool.id,
-          routeKey: poolRouteKeys.get(pool.id) ?? pool.slug,
-          slug: pool.slug,
-          displayName: pool.displayName,
-          description: pool.description,
-          icon: toIcon(pool.icon),
-          tag: pool.tag?.name ?? "Shared",
-          totalPoints: access.totalPoints,
-          unlockRequirements: summarizeUnlockRequirements(access.unlockRequirements),
-          abilities: pool.entries
-            .filter((entry) => entry.kind === "ability" || entry.kind === "autoAttack")
-            .map((entry) => siteAbilityById.get(entry.asset.id))
-            .filter((item): item is SiteAbility => item !== undefined)
-            .filter((ability) => ability.isAutoAttack || accessibleLevels.has(ability.level))
-            .map((ability) => ({
-              id: ability.id,
-              routeKey: ability.routeKey,
-              detailRouteKey: ability.detailRouteKey,
-              slug: ability.slug,
-              displayName: ability.displayName,
-              description: ability.description,
-              level: ability.level,
-              loadoutKind: ability.loadoutKind,
-              icon: ability.icon,
-              isAutoAttack: ability.isAutoAttack,
-              categoryNames: ability.categoryNames
-            }))
-            .sort(compareAbilities)
-        };
-      })
-      .filter((item): item is SiteAbilityPool => item !== null)
+    numericClassId: specResolved.get(spec.id)!.playerClass.playerClass.raw,
+    semanticId: spec.semanticId,
+    talentSystem: spec.talentSystem,
+    talentConfiguration: spec.talentConfiguration,
+    talentTree: spec.talentTree,
+    baselineAbilities: specResolved.get(spec.id)!.baselineAbilities.map(a => siteAbilityById.get(a.id)!).filter(Boolean),
+    talentAbilities: specResolved.get(spec.id)!.talentAbilities.map(a => siteAbilityById.get(a.id)!).filter(Boolean),
+    abilityPools: gameData.abilityPools.flatMap(pool => {
+      const abilities = pool.entries.filter(e => e.kind === "ability" && abilitySpecMembership.get(e.asset.id)?.some(s => s.id === spec.id))
+        .map(e => siteAbilityById.get(e.asset.id)!).filter(Boolean);
+      return abilities.length ? [{ id: pool.id, routeKey: poolRouteKeys.get(pool.id) ?? pool.slug, slug: pool.slug,
+        displayName: pool.displayName, description: pool.description, icon: toIcon(pool.icon), tag: pool.tag?.name ?? "Shared", abilities }] : [];
+    })
   };
 });
 
@@ -1188,8 +1141,8 @@ const sitePools = gameData.abilityPools
         .sort(compareAbilities),
       specialisations: gameData.specialisations
       .flatMap((spec) => {
-        const access = spec.abilityPoolAccesses.find((item) => item.pool.id === pool.id);
-        if (!access) {
+        const hasAccess = pool.entries.some(e => e.kind === "ability" && abilitySpecMembership.get(e.asset.id)?.some(s => s.id === spec.id));
+        if (!hasAccess) {
           return [];
         }
 
@@ -1202,8 +1155,7 @@ const sitePools = gameData.abilityPools
             icon: toIcon(spec.icon),
             classSlug: linkedClass?.slug ?? "",
             classDisplayName: linkedClass?.displayName ?? "Unknown",
-            totalPoints: access.totalPoints,
-            unlockRequirements: summarizeUnlockRequirements(access.unlockRequirements)
+
           }
         ];
       })
@@ -1217,6 +1169,8 @@ const siteClasses = gameData.classes.map<SiteClass>((item) => ({
   displayName: item.displayName,
   description: item.description,
   icon: toIcon(item.icon),
+  tertiaryResource: (() => { const r = rawGameData.classes.find(c => c.id === item.id)!.tertiaryResource; return r.max > 0 ? [{ label: r.label || r.type.name, value: String(r.max), description: r.description }] : []; })(),
+  weaponProficiencies: rawGameData.classes.find(c => c.id === item.id)!.weaponProficiencies.map(p => ({ family: p.family.name, level: p.level })),
   stats: toPairs(item.stats, [
     "maxHealth",
     "physicalPower",

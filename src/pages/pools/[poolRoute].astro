@@ -75,7 +75,7 @@ if (!resolvedPool) {
     <div class="section-header">
       <div>
         <h2>Accessible By</h2>
-        <p>Specialisations that can spend points in this pool.</p>
+        <p>Specialisations with baseline or talent abilities from this thematic group.</p>
       </div>
     </div>
     <div class="grid cards">
@@ -89,17 +89,11 @@ if (!resolvedPool) {
                   <h3>{specialisation.displayName}</h3>
                   <div class="badge-row">
                     <span class="chip">{specialisation.classDisplayName}</span>
-                    <span class="chip">{specialisation.totalPoints} points</span>
+
                   </div>
                 </div>
               </div>
-              {specialisation.unlockRequirements.length > 0 ? (
-                <div class="badge-row" style="margin-top: 0.75rem;">
-                  {specialisation.unlockRequirements.map((entry) => (
-                    <span class="chip">{entry}</span>
-                  ))}
-                </div>
-              ) : null}
+
             </a>
           </article>
         ))

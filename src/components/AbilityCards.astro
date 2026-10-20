@@ -1,0 +1,11 @@
+---
+import IconBadge from './IconBadge.astro';
+import type { SiteAbility } from '../data/gameData';
+interface Props { abilities: SiteAbility[]; }
+const { abilities } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<div class="grid cards cards--small">{abilities.map(a => <article class="card">
+  <a href={`${base}abilities/${a.routeKey}/`}><div class="card-title"><IconBadge name={a.displayName} icon={a.icon}/><h3>{a.displayName}</h3></div></a>
+  <p>{a.description}</p><span class="chip">{a.loadoutKind}</span>
+</article>)}</div>
