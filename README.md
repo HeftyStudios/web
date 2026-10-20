@@ -35,7 +35,7 @@ Expected production URL:
 
 ## Classes and talent builds
 
-The site uses game-data 3.1 and its `builds` entry point. Spec pages resolve universal,
+The site uses game-data package 5.0.0 (schema 3.1) and its `builds` entry point. Spec pages resolve universal,
 class and spec grants, show baseline and talent-granted abilities separately, and
 use pool membership only as thematic context. Current row-based specs have a talent
 calculator; legacy branching trees remain browse-only.
