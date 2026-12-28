@@ -6,9 +6,10 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 ---
 <BaseLayout title="Choose your class | Arena Game" description="Explore classes, discover specialisations, and share your talent build.">
   <section class="hero hero--home">
-    <span class="eyebrow">Arena Game</span>
+    <span class="eyebrow">Convergence</span>
     <h1>Find your class.<br />Make it your own.</h1>
     <p class="lede">Discover your abilities, explore each specialisation, and experiment with talents. Share a build with friends or take it into the game.</p>
+    <a class="button" href={`${base}download/`}>Download Convergence</a>
   </section>
   <section aria-label="Classes"><div class="grid cards">
     {getClasses().map(c => <article class="card">

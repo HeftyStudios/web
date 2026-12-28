@@ -1,0 +1,49 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import downloads from '../data/downloads.json';
+type Release = { version: string; bytes: number; sha256: string };
+const versions: Partial<Record<string, Release>> = downloads;
+const platforms = [
+  { id: 'windows', name: 'Windows', architecture: '64-bit', instructions: 'Extract the entire ZIP into its own folder. Open ArenaGame.exe from that folder.' },
+  { id: 'macos', name: 'macOS', architecture: 'Apple silicon and Intel', instructions: 'Unzip the download. Move ArenaGame.app to Applications before opening it.' }
+];
+---
+<BaseLayout title="Download Convergence" description="Get the Convergence launcher for Windows and macOS.">
+  <section class="hero">
+    <span class="eyebrow">Convergence</span>
+    <h1>Download the game</h1>
+    <p class="lede">Choose your computer below. The download includes the launcher and the full game.</p>
+  </section>
+  <div class="downloads">
+    {platforms.map(({ id, name, architecture, instructions }) => {
+      const release = versions[id];
+      return <section class="panel platform">
+        <h2>{name}</h2>
+        <p>{architecture}</p>
+        {release ? <>
+          <a class="button" href={`https://github.com/HeftyStudios/web/releases/download/convergence-${id}-${release.version}/Convergence-${id}-${release.version}.zip`}>
+            Download for {name}
+          </a>
+          <p>Version {release.version} · ZIP · {(release.bytes / 1e9).toFixed(2)} GB</p>
+          <p>{instructions}</p>
+          {id === 'macos' && <p>macOS may warn that it cannot verify the developer. Only open a download you trust. <a href="https://support.apple.com/en-us/102445">Read Apple’s guidance</a>.</p>}
+          <details><summary>SHA-256 checksum</summary><code>{release.sha256}</code></details>
+        </> : <p class="empty">No {name} build has been published yet.</p>}
+      </section>;
+    })}
+  </div>
+  <section class="panel help">
+    <h2>Already installed?</h2>
+    <p>When a new version is available, close the game and select <strong>Upgrade</strong> in the launcher. It downloads the update and restarts automatically.</p>
+    <p>If you have an older launcher without Upgrade, install the latest download above. Sign in with the same Unity Player Account to access your characters.</p>
+  </section>
+</BaseLayout>
+<style>
+  .downloads { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,20rem),1fr)); gap:1rem; }
+  .platform, .help { padding:clamp(1.25rem,4vw,2rem); }
+  .help { margin-top:1rem; }
+  .platform p, .help p { line-height:1.6; color:var(--muted); }
+  .platform .button, .empty { margin:1rem 0; }
+  summary { cursor:pointer; }
+  code { display:block; margin-top:0.75rem; overflow-wrap:anywhere; }
+</style>

@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+  release:
+    types: [published, edited, deleted, unpublished]
   workflow_dispatch:
 
 permissions:
@@ -30,6 +32,14 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Select published game downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          node --test scripts/game-releases.test.mjs
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node scripts/game-releases.mjs
 
       - name: Build site
         run: npm run build
