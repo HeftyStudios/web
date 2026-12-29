@@ -1,0 +1,18 @@
+name: Refresh downloads after a release
+
+on:
+  release:
+    types: [published, edited, deleted, unpublished]
+
+permissions:
+  actions: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      # Release events run on tags. Only main can deploy to github-pages.
+      - name: Request a Pages deployment from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
