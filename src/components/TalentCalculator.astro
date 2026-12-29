@@ -1,4 +1,5 @@
 ---
+import { talentLabel } from './talentLabel';
 import data from '@hefty-studios/arena-game-data';
 import { getAbilities } from '../data/gameData';
 import type { SiteSpecialisation } from '../data/gameData';
@@ -10,17 +11,23 @@ const routes = Object.fromEntries(getAbilities().map(a=>[a.id,a.routeKey]));
 const bundle = { classes: data.classes.map(c=>({ ...c, stats: undefined })), specialisations: data.specialisations.map(s=>({...s, talentTree: null, abilityPoolAccesses: undefined})),
   abilityPools: data.abilityPools.map(p=>({id:p.id,tag:p.tag,entries:p.entries})), weapons:data.weapons.map(w=>({weaponId:w.weaponId,family:w.family,handedness:w.handedness,autoAttack:w.autoAttack?{}:null})),
   abilities:data.abilities.map(a=>({id:a.id,displayName:a.displayName,description:a.description,icon:a.icon,buildId:a.buildId,level:a.level,requiredSecondaryResourceType:a.requiredSecondaryResourceType,loadoutKind:a.loadoutKind,grantsDualWield:a.grantsDualWield,tooltip:a.tooltip,tooltipAbilityLinks:a.tooltipAbilityLinks})) };
+function rowHint(description?: string) {
+  const text = talentLabel(description);
+  // The live selection counter already explains how many picks are allowed.
+  return /^Choose (?:[0-9]+|one(?: .*?)? talent)\.?$/i.test(text) ? '' : text;
+}
 const payload = JSON.stringify({bundle,routes,base,classId:spec.numericClassId,specId:spec.semanticId}).replace(/</g,'\\u003c');
 const icon = (ref: {id:string;packagePath?:string}|null) => ref?.packagePath ? `${base}arena-icons/by-guid/${ref.id}.webp` : null;
 ---
 <div class="talent-calculator" data-calculator>
-  <script type="application/json" data-calculator-data set:html={payload}/>
-  <p>Choose talents to shape your build. You can share unfinished builds, and import codes from the game.</p>
+  <script is:inline type="application/json" data-calculator-data set:html={payload}/>
+  <p>Pick talents below or <a href="#build-code">import a game code</a>.</p>
   <noscript><p>Enable JavaScript to edit, import, or share a build. Talent choices and abilities remain readable below.</p></noscript>
   <p data-completeness aria-live="polite"></p>
   {spec.talentConfiguration?.rows.map(row=><fieldset>
-    <legend>{row.title || row.id}</legend>
-    <p>{row.description}</p><p class="selection-rule">{row.minSelections===row.maxSelections ? `Choose ${row.maxSelections}` : row.minSelections===0 ? `Choose up to ${row.maxSelections}` : `Choose ${row.minSelections}–${row.maxSelections}`} of {row.options.length} · <span data-row-count={row.id}>0 selected</span></p>
+    <legend>{talentLabel(row.title) || row.id}</legend>
+    {rowHint(row.description) && <p>{rowHint(row.description)}</p>}
+    <p class="selection-rule">{row.minSelections===row.maxSelections ? `Choose ${row.maxSelections}` : row.minSelections===0 ? `Choose up to ${row.maxSelections}` : `Choose ${row.minSelections}–${row.maxSelections}`} of {row.options.length} · <span data-row-count={row.id}>0 selected</span></p>
     <div class="talent-options">{row.options.map(t=><div class="talent-option">
       <button type="button" disabled data-talent={t.id} data-row={row.id} aria-pressed="false">{icon(t.icon) && <img src={icon(t.icon)!} alt="" width="48" height="48" loading="lazy"/>}<span>{t.displayName}</span><span class="pick-mark" aria-hidden="true">✓</span></button>
       <details><summary>Details</summary><p>{t.description}</p><a href={`${base}abilities/${routes[t.ability.id]}/`}>Read ability</a></details>
@@ -37,23 +44,26 @@ const icon = (ref: {id:string;packagePath?:string}|null) => ref?.packagePath ? `
 <script>import '../scripts/talent-calculator';</script>
 <style>
   .talent-calculator { border:1px solid var(--line);border-radius:var(--radius);padding:clamp(1rem,3vw,2rem);background:var(--panel); }
-  fieldset { min-width:0;border:1px solid var(--line);border-radius:16px;padding:1rem;margin:1.5rem 0; }
+  fieldset { min-width:0;border:1px solid var(--line);border-radius:var(--radius);padding:1rem;margin:1.5rem 0; }
   legend { font-size:1.15rem;font-weight:600;padding:0 .5rem; }
-  .selection-rule { color:var(--muted);font-size:.9rem; }
+  .selection-rule { margin-bottom:.75rem; color:var(--muted);font-size:.9rem; }
   .talent-options { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:.8rem; }
-  .talent-option { padding:.7rem;background:var(--panel-strong);border-radius:12px;min-width:0; }
-  button { font:inherit;color:var(--ink);background:var(--panel-strong);border:1px solid var(--line);border-radius:10px;padding:.7rem 1rem;cursor:pointer; }
+  .talent-option { padding:.7rem;background:var(--panel-strong);border-radius:var(--radius);min-width:0; }
+  button { font:inherit;color:var(--ink);background:var(--panel-strong);border:1px solid var(--line);border-radius:var(--radius);padding:.7rem 1rem;cursor:pointer; }
+  button:enabled:hover { border-color:var(--accent); }
+  [data-copy-code],[data-import] { color:var(--accent);border-color:var(--rule); }
+  [data-completeness],.pick-mark { color:var(--accent); }
   button:disabled { opacity:.55;cursor:default; }
-  button:focus-visible,summary:focus-visible,textarea:focus-visible { outline:3px solid #b77c25;outline-offset:3px; }
+  button:focus-visible,summary:focus-visible,textarea:focus-visible { outline:3px solid var(--accent);outline-offset:3px; }
   [data-talent] { display:flex;align-items:center;gap:.65rem;width:100%;text-align:left;min-height:74px;padding:.5rem; }
-  [data-talent] img { border-radius:8px;flex-shrink:0; }
-  [data-talent][aria-pressed=true] { outline:2px solid #b77c25;background:color-mix(in srgb,#b77c25 15%,var(--panel-strong)); }
+  [data-talent] img { border-radius:var(--radius);flex-shrink:0; }
+  [data-talent][aria-pressed=true] { outline:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 15%,var(--panel-strong)); }
   .pick-mark { visibility:hidden;margin-left:auto; } [aria-pressed=true] .pick-mark { visibility:visible; }
   details { margin-top:.6rem;font-size:.9rem; } summary { cursor:pointer; }
   .calculator-actions { display:flex;flex-wrap:wrap;gap:.6rem; }
-  textarea { display:block;width:100%;max-width:100%;margin:.5rem 0 1rem;padding:.75rem;font:inherit;color:var(--ink);background:var(--panel-strong);border:1px solid var(--line);border-radius:10px; }
+  textarea { display:block;width:100%;max-width:100%;margin:.5rem 0 1rem;padding:.75rem;font:inherit;color:var(--ink);background:var(--panel-strong);border:1px solid var(--line);border-radius:var(--radius); }
   [data-notice] { white-space:pre-line;overflow-wrap:anywhere; } label { display:block;margin-top:1rem; }
   .grant-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem; }
-  .grant-grid :global(article) { padding:1rem;border:1px solid var(--line);border-radius:12px; }
+  .grant-grid :global(article) { padding:1rem;border:1px solid var(--line);border-radius:var(--radius); }
   .grant-grid :global(p) { color:var(--muted); }
 </style>

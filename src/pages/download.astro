@@ -12,7 +12,7 @@ const platforms = [
   <section class="hero">
     <span class="eyebrow">Convergence</span>
     <h1>Download the game</h1>
-    <p class="lede">Choose your computer below. The download includes the launcher and the full game.</p>
+    <p class="lede">Each download includes the launcher and the full game.</p>
   </section>
   <div class="downloads">
     {platforms.map(({ id, name, architecture, instructions }) => {
@@ -28,7 +28,7 @@ const platforms = [
           <p>{instructions}</p>
           {id === 'macos' && <p>macOS may warn that it cannot verify the developer. Only open a download you trust. <a href="https://support.apple.com/en-us/102445">Read Apple’s guidance</a>.</p>}
           <details><summary>SHA-256 checksum</summary><code>{release.sha256}</code></details>
-        </> : <p class="empty">No {name} build has been published yet.</p>}
+        </> : <p class="empty">No {name} download available.</p>}
       </section>;
     })}
   </div>

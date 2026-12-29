@@ -1,22 +1,31 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import IconBadge from '../components/IconBadge.astro';
-import { getClasses, siteMeta } from '../data/gameData';
+import Roster from '../components/Roster.astro';
+import Glyph from '../components/Glyph.astro';
+import { siteMeta } from '../data/gameData';
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 ---
-<BaseLayout title="Choose your class | Arena Game" description="Explore classes, discover specialisations, and share your talent build.">
-  <section class="hero hero--home">
-    <span class="eyebrow">Convergence</span>
-    <h1>Find your class.<br />Make it your own.</h1>
-    <p class="lede">Discover your abilities, explore each specialisation, and experiment with talents. Share a build with friends or take it into the game.</p>
-    <a class="button" href={`${base}download/`}>Download Convergence</a>
+<BaseLayout title="Convergence | Hefty Studios" description="Choose a class, build your talents and join the arena in Convergence. Download the game or explore the spellbook.">
+  <section class="gateway">
+    <img src={base+'art/gate.webp'} fetchpriority="high" alt="" />
+    <div class="intro">
+      <div class="eyebrow"><i></i>Arena PvP</div>
+      <h1>Convergence</h1>
+      <p>Queue solo for a duel, or bring one or two friends for 2v2 and 3v3 skirmishes.</p>
+      <div class="cta-row">
+        <a class="button" href={base+'download/'}><Glyph name="download"/>Download game</a>
+        <a class="button secondary" href="#classes">Explore classes<Glyph name="arrow"/></a>
+      </div>
+    </div>
+    <a class="scroll" aria-label="Scroll to classes" href="#classes"><Glyph name="chevron"/></a>
   </section>
-  <section aria-label="Classes"><div class="grid cards">
-    {getClasses().map(c => <article class="card">
-      <a href={`${base}classes/${c.slug}/`}><div class="card-title"><IconBadge name={c.displayName} icon={c.icon} /><h2>{c.displayName}</h2></div><p>{c.description}</p></a>
-      <div class="badge-row">{c.specialisations.map(s => <a class="chip" href={`${base}specialisations/${s.slug}/`}>{s.displayName} · {s.role}</a>)}</div>
-    </article>)}
-  </div></section>
-  <section class="panel" style="padding:1.5rem;margin-top:2rem"><h2>Know your abilities</h2><p>Browse active abilities, passives, and their effects across all classes.</p><a class="button secondary" href={`${base}spellbook/`}>Explore the spellbook</a></section>
-  <p style="color:var(--muted);margin-top:2rem">Game data updated {new Date(siteMeta.generatedAtUtc).toLocaleDateString('en-GB', { timeZone: 'UTC' })} · {siteMeta.totalClasses} classes · {siteMeta.totalSpecialisations} specialisations</p>
+  <section id="classes">
+    <h2 class="ornament">Choose your class</h2>
+    <p class="caption">Select a class for stats and weapons, or a specialisation for talents.</p>
+    <Roster/>
+  </section>
+  <section class="panel library">
+    <div><h2>Spellbook</h2><p>Look up {siteMeta.totalAbilities} abilities and passives, from shared skills to specialisation talents.</p></div>
+    <a class="button secondary" href={base+'spellbook/'}><Glyph name="book"/>Open spellbook</a>
+  </section>
 </BaseLayout>

@@ -1,12 +1,13 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import IconBadge from "../../components/IconBadge.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import { getSpecialisations } from "../../data/gameData";
 
 type RoleSummary = {
   name: string;
   slug: string;
-  specialisationCount: number;
+  specs: ReturnType<typeof getSpecialisations>;
 };
 
 function toRoleSlug(value: string) {
@@ -20,27 +21,27 @@ const roles = Array.from(
     const existing = map.get(slug);
 
     if (existing) {
-      existing.specialisationCount += 1;
+      existing.specs.push(specialisation);
       return map;
     }
 
     map.set(slug, {
       name: specialisation.role,
       slug,
-      specialisationCount: 1
+      specs: [specialisation]
     });
     return map;
   }, new Map<string, RoleSummary>()).values()
 ).sort((left, right) => left.name.localeCompare(right.name));
 ---
 
-<BaseLayout title="Roles | Arena Game" description="Browse Arena Game combat roles.">
+<BaseLayout title="Roles | Convergence" description="Browse Convergence combat roles.">
   <Breadcrumbs items={[{ href: base, label: "Home" }, { label: "Roles" }]} />
 
   <section class="hero">
     <span class="eyebrow">Combat Roles</span>
-    <h1>Role reference</h1>
-    <p class="lede">This section is ready for fuller role guidance. For now, each role page lists the linked specialisations.</p>
+    <h1>Find a role</h1>
+    <p class="lede">Compare specialisations that fill the same role on your team.</p>
   </section>
 
   <section>
@@ -50,11 +51,13 @@ const roles = Array.from(
           <article class="card">
             <a href={`${base}roles/${role.slug}/`}>
               <h2>{role.name}</h2>
-              <div class="badge-row">
-                <span class="chip">{role.specialisationCount} specialisations</span>
-              </div>
-              <p>Open this role page to add or review role guidance later.</p>
             </a>
+            <div class="specs">
+              {role.specs.map(spec => <a href={base+'specialisations/'+spec.slug+'/'}>
+                <IconBadge name={spec.displayName} icon={spec.icon}/>
+                <span>{spec.displayName}</span><small>{spec.classDisplayName}</small>
+              </a>)}
+            </div>
           </article>
         ))
       }
