@@ -10,8 +10,7 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  pages: read
 
 concurrency:
   group: pages
@@ -20,7 +19,7 @@ concurrency:
 jobs:
   build:
     outputs:
-      artifact_name: ${{ steps.archive.outputs.name }}
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -49,18 +48,20 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
-      # A partial rerun can leave several archives on the same workflow run.
-      - name: Identify this build
-        id: archive
-        run: echo "name=github-pages-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-
       - name: Upload artifact
+        id: upload
         uses: actions/upload-pages-artifact@v3
         with:
-          name: ${{ steps.archive.outputs.name }}
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: ./dist
 
   deploy:
+    # Only the protected job can create a commit. It never checks out or
+    # executes code from the site or its dependencies.
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -69,6 +70,49 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        timeout-minutes: 10
+        uses: actions/github-script@v8
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
         with:
-          artifact_name: ${{ needs.build.outputs.artifact_name }}
+          script: |
+            const artifactId = Number(process.env.ARTIFACT_ID)
+            if (!Number.isSafeInteger(artifactId) || artifactId <= 0) {
+              throw new Error('Missing Pages artifact ID')
+            }
+
+            // Release metadata changes independently of the source SHA.
+            // Pages requires a real commit ID and can reuse an older site for
+            // a repeated ID. Create only a Git object, never a branch or tag.
+            const { data: source } = await github.rest.git.getCommit({
+              ...context.repo, commit_sha: context.sha
+            })
+            const { data: { sha: version } } = await github.rest.git.createCommit({
+              ...context.repo,
+              tree: source.tree.sha,
+              parents: [source.sha],
+              message: `Pages artifact ${artifactId} (run ${context.runId}, attempt ${process.env.GITHUB_RUN_ATTEMPT})`
+            })
+            core.info(`Deploying Pages artifact ${artifactId} as ${version}`)
+            const endpoint = '/repos/{owner}/{repo}/pages/deployments'
+            const { data } = await github.request('POST ' + endpoint, {
+              ...context.repo,
+              artifact_id: artifactId,
+              pages_build_version: version,
+              oidc_token: await core.getIDToken()
+            })
+            core.setOutput('page_url', data.page_url)
+            const id = data.id || data.status_url?.split('/').pop() || version
+            for (let attempt = 0; attempt < 110; attempt++) {
+              await new Promise(resolve => setTimeout(resolve, 5000))
+              const { data: { status } } = await github.request('GET ' + endpoint + '/{id}', {
+                ...context.repo, id
+              })
+              core.info(`Pages deployment ${id}: ${status}`)
+              if (status === 'succeed') return
+              if (['deployment_failed', 'deployment_perms_error', 'deployment_content_failed',
+                   'deployment_lost', 'failed', 'cancelled'].includes(status)) {
+                throw new Error(`Pages deployment failed: ${status}`)
+              }
+            }
+            throw new Error('Timed out waiting for Pages deployment')
