@@ -19,6 +19,8 @@ concurrency:
 
 jobs:
   build:
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -48,8 +50,10 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Upload artifact
+        id: upload
         uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: ./dist
 
   deploy:
@@ -61,4 +65,42 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        timeout-minutes: 10
+        uses: actions/github-script@v8
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+        with:
+          script: |
+            const artifactId = Number(process.env.ARTIFACT_ID)
+            if (!Number.isSafeInteger(artifactId) || artifactId <= 0) {
+              throw new Error('Missing Pages artifact ID')
+            }
+
+            // A release can change downloads.json without changing the website commit.
+            // Keep the 40-hex build ID format while distinguishing each deployment.
+            const version = require('node:crypto').createHash('sha256')
+              .update([context.sha, context.runId, process.env.GITHUB_RUN_ATTEMPT, artifactId].join(':'))
+              .digest('hex').slice(0, 40)
+            core.info(`Deploying Pages artifact ${artifactId} as ${version}`)
+            const endpoint = '/repos/{owner}/{repo}/pages/deployments'
+            const { data } = await github.request('POST ' + endpoint, {
+              ...context.repo,
+              artifact_id: artifactId,
+              pages_build_version: version,
+              oidc_token: await core.getIDToken()
+            })
+            core.setOutput('page_url', data.page_url)
+            const id = data.id || data.status_url?.split('/').pop() || version
+            for (let attempt = 0; attempt < 110; attempt++) {
+              await new Promise(resolve => setTimeout(resolve, 5000))
+              const { data: { status } } = await github.request('GET ' + endpoint + '/{id}', {
+                ...context.repo, id
+              })
+              core.info(`Pages deployment ${id}: ${status}`)
+              if (status === 'succeed') return
+              if (['deployment_failed', 'deployment_perms_error', 'deployment_content_failed',
+                   'deployment_lost', 'failed', 'cancelled'].includes(status)) {
+                throw new Error(`Pages deployment failed: ${status}`)
+              }
+            }
+            throw new Error('Timed out waiting for Pages deployment')
