@@ -20,14 +20,14 @@ if (!resolvedPool) {
 }
 ---
 
-<BaseLayout title={`${resolvedPool.displayName} | Arena Game`} description={resolvedPool.description || `${resolvedPool.displayName} ability pool.`}>
+<BaseLayout title={`${resolvedPool.displayName} | Convergence`} description={resolvedPool.description || `${resolvedPool.displayName} ability pool.`}>
   <Breadcrumbs items={[{ href: base, label: "Home" }, { href: `${base}spellbook/`, label: "Spellbook" }, { label: resolvedPool.displayName }]} />
 
   <section class="hero">
     <IconBadge name={resolvedPool.displayName} icon={resolvedPool.icon} />
     <span class="eyebrow">Ability Pool</span>
     <h1>{resolvedPool.displayName}</h1>
-    <p class="lede">{resolvedPool.description || "A grouped pool of abilities exported from the Arena Game data bundle."}</p>
+    {resolvedPool.description && <p class="lede">{resolvedPool.description}</p>}
     <div class="badge-row">
       <span class="badge">{resolvedPool.abilities.length} abilities</span>
       <span class="badge">{resolvedPool.specialisations.length} specialisations</span>

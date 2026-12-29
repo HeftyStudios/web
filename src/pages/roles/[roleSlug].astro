@@ -75,7 +75,7 @@ if (!resolvedRole) {
 }
 ---
 
-<BaseLayout title={`${resolvedRole.name} | Arena Game`} description={`${resolvedRole.name} role overview.`}>
+<BaseLayout title={`${resolvedRole.name} | Convergence`} description={`${resolvedRole.name} role overview.`}>
   <Breadcrumbs
     items={[
       { href: base, label: "Home" },
@@ -87,14 +87,12 @@ if (!resolvedRole) {
   <section class="hero">
     <span class="eyebrow">Combat Role</span>
     <h1>{resolvedRole.name}</h1>
-    <p class="lede">Role-specific guidance will go here once you provide the content. The linked specialisations are shown below in the meantime.</p>
   </section>
 
   <section>
     <div class="section-header">
       <div>
-        <h2>Linked Specialisations</h2>
-        <p>Specialisations currently tagged with this role in the data export.</p>
+        <h2>Specialisations</h2>
       </div>
     </div>
     <div class="grid cards">

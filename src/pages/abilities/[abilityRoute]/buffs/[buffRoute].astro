@@ -2,15 +2,31 @@
 import BaseLayout from "../../../../layouts/BaseLayout.astro";
 import Breadcrumbs from "../../../../components/Breadcrumbs.astro";
 import IconBadge from "../../../../components/IconBadge.astro";
-import { getAbilities, getAbilityByRouteKey, getBuffById } from "../../../../data/gameData";
+import { getAbilities, getAbilityByRouteKey, getBuffById, getDebuffById } from "../../../../data/gameData";
 
 export function getStaticPaths() {
-  return getAbilities().flatMap((ability) =>
-    ability.linkedBuffs.map((buff) => ({
-      params: { abilityRoute: ability.routeKey, buffRoute: buff.routeKey },
-      props: { ability, buffId: buff.id }
-    }))
-  );
+  return getAbilities().flatMap((ability) => {
+    // Effects can apply further buffs. A Set visits each id once, even in a cycle.
+    const ids = new Set(ability.linkedBuffs.map(buff => buff.id));
+    for (const debuff of ability.linkedDebuffs) {
+      for (const effect of getDebuffById(debuff.id)?.behaviors ?? []) {
+        if (effect.generatedBuff) ids.add(effect.generatedBuff.id);
+      }
+    }
+    const paths = [];
+    for (const id of ids) {
+      const buff = getBuffById(id);
+      if (!buff) throw new Error(`Missing buff ${id} for ${ability.routeKey}`);
+      for (const effect of buff.behaviors) {
+        if (effect.generatedBuff) ids.add(effect.generatedBuff.id);
+      }
+      paths.push({
+        params: { abilityRoute: ability.routeKey, buffRoute: buff.routeKey },
+        props: { ability, buffId: id }
+      });
+    }
+    return paths;
+  });
 }
 
 const { ability, buffId } = Astro.props;
@@ -20,16 +36,17 @@ if (!resolvedAbility) {
 }
 
 const link = resolvedAbility.linkedBuffs.find((entry) => entry.id === buffId || entry.routeKey === Astro.params.buffRoute);
-const detail = link ? getBuffById(link.id) : undefined;
+const detail = getBuffById(buffId);
 const base = import.meta.env.BASE_URL.endsWith("/") ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
 const primaryPool = resolvedAbility.poolMemberships[0];
 
-if (!link || !detail) {
+if (!detail) {
   throw new Error(`Missing buff '${Astro.params.buffRoute}' for ability '${resolvedAbility.routeKey}'.`);
 }
+const application = link ?? { ...detail, duration: detail.baseDuration };
 ---
 
-<BaseLayout title={`${detail.displayName} | ${resolvedAbility.displayName} | Arena Game`} description={detail.description}>
+<BaseLayout title={`${detail.displayName} | ${resolvedAbility.displayName} | Convergence`} description={detail.description}>
   <Breadcrumbs
     items={[
       { href: base, label: "Home" },
@@ -47,11 +64,11 @@ if (!link || !detail) {
       <div>
         <h1>{detail.displayName}</h1>
         <div class="badge-row">
-          <span class="badge">{link.statusType}</span>
-          <span class="badge">Duration {link.duration}</span>
-          <span class="badge">{link.reapplication}</span>
+          <span class="badge">{application.statusType}</span>
+          <span class="badge">Duration {application.duration}</span>
+          <span class="badge">{application.reapplication}</span>
         </div>
-        <p class="lede">{detail.description || "Buff data linked from this ability in the Arena Game export."}</p>
+        {detail.description && <p class="lede">{detail.description}</p>}
       </div>
     </div>
   </section>
@@ -67,10 +84,10 @@ if (!link || !detail) {
       <section>
         <h3>Application</h3>
         <ul class="list-reset">
-          <li>Duration: {link.duration}</li>
-          <li>Reapplication: {link.reapplication}</li>
-          <li>Status Type: {link.statusType}</li>
-          <li>Removable: {link.isRemovable ? "Yes" : "No"}</li>
+          <li>Duration: {application.duration}</li>
+          <li>Reapplication: {application.reapplication}</li>
+          <li>Status Type: {application.statusType}</li>
+          <li>Removable: {application.isRemovable ? "Yes" : "No"}</li>
         </ul>
       </section>
       {detail.behaviors.map((behavior, index) => (

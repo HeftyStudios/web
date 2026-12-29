@@ -1,0 +1,32 @@
+---
+import IconBadge from './IconBadge.astro';
+import Glyph from './Glyph.astro';
+import { getClasses, getSpecialisations } from '../data/gameData';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const editable = new Set(getSpecialisations().filter(s => s.talentSystem === 'New').map(s => s.slug));
+const art: Record<string, [string, string]> = {
+  cleric: ['Hearthreach', '#ffca65'],
+  fighter: ['Ashakhar', '#f38a52'],
+  paladin: ['Hearthreach', '#ffdf95'],
+  ranger: ['DruidsGrove', '#5bdeb2'],
+  rogue: ['Ashakhar', '#d18be7'],
+  sorcerer: ['FrigidPlateau', '#b79aff']
+};
+---
+<div class="roster">
+  {getClasses().map(c => {
+    const [scene, hue] = art[c.slug] ?? ['FrigidPlateau', '#72bbdb'];
+    return <article data-class={c.slug} style={`--hue:${hue};--scene:url("${base}art/${scene}.webp")`}>
+      <a class="class-link" href={base+'classes/'+c.slug+'/'}>
+        <div class="landscape"><span class="seal"><IconBadge name={c.displayName} icon={c.icon}/></span></div>
+        <h2>{c.displayName}</h2>
+        <p>{c.description}</p>
+      </a>
+      <div class="specs">{c.specialisations.map(s=>
+        <a href={base+'specialisations/'+s.slug+'/'} title={editable.has(s.slug) ? 'Open talent calculator' : 'View talent tree'}>
+          <IconBadge name={s.displayName} icon={s.icon}/><span>{s.displayName}</span>
+          <small>{s.role}</small><Glyph name="chevron"/>
+        </a>)}</div>
+    </article>
+  })}
+</div>

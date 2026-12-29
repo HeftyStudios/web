@@ -29,7 +29,7 @@ if (!link || !detail) {
 }
 ---
 
-<BaseLayout title={`${detail.displayName} | ${resolvedAbility.displayName} | Arena Game`} description={detail.description}>
+<BaseLayout title={`${detail.displayName} | ${resolvedAbility.displayName} | Convergence`} description={detail.description}>
   <Breadcrumbs
     items={[
       { href: base, label: "Home" },
@@ -53,7 +53,7 @@ if (!link || !detail) {
             ))}
           </div>
         ) : null}
-        <p class="lede">{detail.description || "Debuff data linked from this ability in the Arena Game export."}</p>
+        {detail.description && <p class="lede">{detail.description}</p>}
       </div>
     </div>
   </section>

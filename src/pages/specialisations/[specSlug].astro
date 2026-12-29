@@ -3,6 +3,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import Breadcrumbs from '../../components/Breadcrumbs.astro';
 import IconBadge from '../../components/IconBadge.astro';
 import AbilityCards from '../../components/AbilityCards.astro';
+import { talentLabel } from '../../components/talentLabel';
 import TalentCalculator from '../../components/TalentCalculator.astro';
 import { getSpecialisations, getAbilities } from '../../data/gameData';
 import type { SiteSpecialisation } from '../../data/gameData';
@@ -12,21 +13,21 @@ const { spec } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const abilities = new Map(getAbilities().map(a => [a.id, a]));
 ---
-<BaseLayout title={`${spec.displayName} ${spec.classDisplayName} | Arena Game`} description={spec.description}>
+<BaseLayout title={`${spec.displayName} ${spec.classDisplayName} | Convergence`} description={spec.description}>
   <Breadcrumbs items={[{href:base,label:'Home'},{href:`${base}classes/`,label:'Classes'},{href:`${base}classes/${spec.classSlug}/`,label:spec.classDisplayName},{label:spec.displayName}]} />
   <section class="hero"><span class="eyebrow">{spec.classDisplayName} specialisation</span><div class="card-title"><IconBadge name={spec.displayName} icon={spec.icon}/><h1>{spec.displayName}</h1></div><span class="badge">{spec.role}</span><p class="lede">{spec.description}</p>
-    <div class="cta-row"><a class="button" href="#talents">{spec.talentSystem === 'New' ? 'Try your talents' : 'Explore talents'}</a><a class="button secondary" href="#abilities">Read abilities</a></div>
+    <div class="cta-row"><a class="button" href="#talents">{spec.talentSystem === 'New' ? 'Build talents' : 'Explore talents'}</a><a class="button secondary" href="#abilities">Read abilities</a></div>
   </section>
   <section id="talents"><h2>{spec.talentSystem === 'New' ? 'Talent calculator' : 'Talent tree'}</h2>
     {spec.talentSystem === 'New' ? <TalentCalculator spec={spec}/> : <>
-      <p>This specialisation uses a branching tree. Browse its choices below; its calculator is not available yet.</p>
+      <p>This tree is read-only. Spend your points in the game.</p>
       <p>Talent point budget: {spec.talentTree?.pointBudget}</p>
       <div class="grid cards">{spec.talentTree?.nodes.map(node => <article class="card" id={`talent-${node.id}`}>
-        <h3>{node.displayName || node.id}</h3><p>Maximum rank: {node.maximumRank}</p>
-        {node.prerequisites.length > 0 && <p>Requires: {node.prerequisites.map(id => <a style="margin-right:0.5rem" href={`#talent-${id}`}>{spec.talentTree?.nodes.find(n=>n.id===id)?.displayName || id}</a>)}</p>}
+        <h3>{talentLabel(node.displayName) || 'Talent'}</h3><p>Maximum rank: {node.maximumRank}</p>
+        {node.prerequisites.length > 0 && <p>Requires: {node.prerequisites.map(id => <a style="margin-right:0.5rem" href={`#talent-${id}`}>{talentLabel(spec.talentTree?.nodes.find(n=>n.id===id)?.displayName ?? '') || 'Prerequisite'}</a>)}</p>}
         {node.choiceGroup && <p>Choose one from group: {node.choiceGroup}</p>}
-        {node.distinctOptionGroup && <p>Each choice in {node.distinctOptionGroup} must be different.</p>}
-        {node.options.map(option => <div><h4>{node.options.length > 1 ? `Option: ${option.id}` : 'Granted ability'}</h4><AbilityCards abilities={option.rankAbilities.map(ref => abilities.get(ref.id)!).filter(Boolean)}/></div>)}
+        {node.distinctOptionGroup && <p>Choose a different ability for each {node.distinctOptionGroup.replaceAll('-', ' ')} slot.</p>}
+        {node.options.map((option, index) => <div>{node.options.length > 1 && <h4>Option {index + 1}</h4>}<AbilityCards abilities={option.rankAbilities.map(ref => abilities.get(ref.id)!).filter(Boolean)}/></div>)}
       </article>)}</div>
     </>}
   </section>
@@ -34,6 +35,6 @@ const abilities = new Map(getAbilities().map(a => [a.id, a]));
     <h3>Active abilities</h3><AbilityCards abilities={spec.baselineAbilities.filter(a=>a.loadoutKind==='Active')}/>
     <h3>Passives</h3><AbilityCards abilities={spec.baselineAbilities.filter(a=>a.loadoutKind==='Passive')}/>
   </section>
-  <section><h2>Talent abilities</h2><p>These abilities and passives are granted by talent choices. The calculator shows which your build includes.</p><AbilityCards abilities={spec.talentAbilities.filter(a=>!spec.baselineAbilities.some(b=>a.id===b.id))}/></section>
+  <section><h2>Talent abilities</h2><p>These abilities and passives depend on your talent choices.</p><AbilityCards abilities={spec.talentAbilities.filter(a=>!spec.baselineAbilities.some(b=>a.id===b.id))}/></section>
   <details style="margin-top:2rem"><summary>Thematic ability groups</summary><p>Pools group related abilities shared across classes and specialisations.</p><div class="badge-row">{spec.abilityPools.map(pool=><a class="chip" href={`${base}pools/${pool.routeKey}/`}>{pool.displayName}</a>)}</div></details>
 </BaseLayout>

@@ -39,7 +39,7 @@ const resolvedDebuffs = resolvedAbility.linkedDebuffs
 const pool = resolvedAbility.poolMemberships[0];
 ---
 
-<BaseLayout title={`${resolvedAbility.displayName} | Arena Game`} description={resolvedAbility.description}>
+<BaseLayout title={`${resolvedAbility.displayName} | Convergence`} description={resolvedAbility.description}>
   <Breadcrumbs
     items={[
       { href: base, label: "Home" },
@@ -66,7 +66,7 @@ const pool = resolvedAbility.poolMemberships[0];
             <span class="chip">{categoryName}</span>
           ))}
         </div>
-        <p class="lede">{resolvedAbility.description || "Core attack behavior exported from the Arena Game data bundle."}</p>
+        {resolvedAbility.description && <p class="lede">{resolvedAbility.description}</p>}
       </div>
     </div>
   </section>
@@ -75,7 +75,6 @@ const pool = resolvedAbility.poolMemberships[0];
     <div class="section-header">
       <div>
         <h2>Combat Data</h2>
-        <p>Core ability details surfaced from the bundle.</p>
       </div>
     </div>
     <div class="detail-grid">
@@ -173,7 +172,7 @@ const pool = resolvedAbility.poolMemberships[0];
       </div>
     ) : (
       <div class="panel" style="padding: 1rem;">
-        <p>No buffs or debuffs linked to this ability in the export.</p>
+        <p>This ability has no linked buffs or debuffs.</p>
       </div>
     )}
   </section>
@@ -183,7 +182,7 @@ const pool = resolvedAbility.poolMemberships[0];
       <div class="section-header">
         <div>
           <h2>Triggered Abilities</h2>
-          <p>Related ability definitions referenced by this ability, including trap and proc effects.</p>
+          <p>Includes traps and triggered effects.</p>
         </div>
       </div>
       <div class="grid cards">
