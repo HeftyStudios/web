@@ -62,6 +62,6 @@ repository. Icon preparation copies the package's optimized images into public a
 
 The Pages workflow refreshes `/web/download/` and `/web/downloads.json` on release changes, pushes to main and manual deployment. Each platform uses its highest published stable three-part version with a matching uploaded ZIP and a GitHub SHA-256 digest. Publish tags such as `convergence-windows-0.4.246` with `Convergence-windows-0.4.246.zip`, or substitute `macos` in both names. Always increment the version for a replacement.
 
-Release tags can point to the same website commit even when the ZIPs change. The deploy job uses the exact artifact ID from the build job and a unique Pages build version for each deployment attempt. Keep the `main` branch and the versioned Windows and macOS release tags allowed in the `github-pages` environment.
+Keep the `main` branch and versioned Windows and macOS release tags allowed in the `github-pages` environment. Each build passes an attempt-specific artifact name to the deployment job so that reruns select the correct archive.
 
 Run `node --test scripts/game-releases.test.mjs` to test release selection. Local builds default to no downloads. To preview live data, pipe `gh api --paginate --slurp 'repos/HeftyStudios/web/releases?per_page=100'` into `node scripts/game-releases.mjs` before building. Leave the tracked downloads JSON empty in commits.
