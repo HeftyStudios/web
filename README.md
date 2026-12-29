@@ -21,6 +21,11 @@ npm run build
 
 ## Deployment
 
+Release events run on tags, which the `github-pages` environment rejects.
+`refresh-downloads.yml` requests a separate run of `deploy.yml` on `main`.
+Check **Deploy to GitHub Pages** for the deployment result. To retry a website
+refresh, run that workflow manually on `main` without republishing the game.
+
 The repository includes a GitHub Actions workflow at `.github/workflows/deploy.yml` that builds the site on pushes to
 `main` and deploys the generated `dist/` output to GitHub Pages.
 
